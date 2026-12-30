@@ -95,15 +95,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            // Credentials live in ~/.gradle/gradle.properties (never committed).
+            // Without them the release APK is left unsigned.
+            if (project.hasProperty('PLANTBOOK_RELEASE_STORE_FILE')) {
+                storeFile file(PLANTBOOK_RELEASE_STORE_FILE)
+                storePassword PLANTBOOK_RELEASE_STORE_PASSWORD
+                keyAlias PLANTBOOK_RELEASE_KEY_ALIAS
+                keyPassword PLANTBOOK_RELEASE_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

@@ -51,3 +51,6 @@ outline_example.jpeg
 
 # Scratch directory (screenshots, debug output)
 tmp/
+
+# Release signing key — never commit (credentials live in ~/.gradle/gradle.properties)
+android/app/release.keystore
