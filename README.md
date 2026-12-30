@@ -82,7 +82,6 @@ dataset construction, and hyperparameter optimization details.
 │   ├── scripts/       # Training, evaluation, ExecuTorch export
 │   ├── kaggle/        # Kaggle GPU training notebook + results import
 │   └── README.md      # Fine-tuning documentation
-├── dev/               # Alpha aggregation experiment (rejected: −15.68pp accuracy)
 ├── models/            # Gitignored — model weights, indexes, Python environments
 ├── android/           # Android app (single ABI: arm64-v8a)
 └── __tests__/         # Jest + Python tests
