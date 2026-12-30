@@ -48,3 +48,6 @@ yarn-error.log*
 # Misc
 outline_example.jpeg
 {}
+
+# Image assets (kept local, not committed)
+assets/*.png
