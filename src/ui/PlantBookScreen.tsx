@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  BackHandler,
   Easing,
   FlatList,
   GestureResponderEvent,
@@ -26,6 +27,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import FrameSvg from '../../assets/frame.svg';
+import PlantSvg from '../../assets/plant.svg';
 import { getPlantCatalog, PlantArticle } from '../data/plantArticles';
 import {
   deleteDownloadedArticles,
@@ -208,7 +211,16 @@ function PlantBookScreen() {
   // Page-turn animation for swipe-to-settings
   const pageTurn = useRef(new Animated.Value(0)).current;
   const pageTurnStartX = useRef(0);
+  // Latest drag progress (0→1 = 0°→90°), used for the 45° release threshold
+  const pageTurnProgress = useRef(0);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  // Frame sizing: fit within screen minus consistent padding, preserving SVG aspect ratio
+  const FRAME_ASPECT = 234.2224 / 382.37216;
+  const FRAME_PADDING = 24;
+  const frameAvailW = screenWidth - FRAME_PADDING * 2;
+  const frameAvailH = screenHeight - FRAME_PADDING * 2 - 120; // 120 for search box area
+  const frameWidth = Math.min(frameAvailW, frameAvailH * FRAME_ASPECT);
+  const frameHeight = frameWidth / FRAME_ASPECT;
   const [showingSettings, setShowingSettings] = useState(false);
   // Reverse page-turn (settings → main) uses the same Animated.Value
   const settingsBackPanStartX = useRef(0);
@@ -641,6 +653,26 @@ function PlantBookScreen() {
     });
   };
 
+  // Android hardware back button — navigate the panel hierarchy
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (photoPlant) {
+        setPhotoPlant(null);
+        return true;
+      }
+      if (panel === 'article' || panel === 'list' || panel === 'results') {
+        closePanel();
+        return true;
+      }
+      if (showingSettings) {
+        setShowingSettings(false);
+        return true;
+      }
+      return false; // Let the system handle it (exit app)
+    });
+    return () => subscription.remove();
+  }, [photoPlant, panel, showingSettings, closePanel]);
+
   // Swipe right-to-left to turn the page and reveal settings
   const pageTurnPanResponder = useRef(
     PanResponder.create({
@@ -657,10 +689,12 @@ function PlantBookScreen() {
       onPanResponderMove: (_, gesture) => {
         // Respond to horizontal swipes in either direction
         const progress = Math.min(1, Math.abs(gesture.dx) / (screenWidth * 0.6));
+        pageTurnProgress.current = progress;
         pageTurn.setValue(progress);
       },
-      onPanResponderRelease: (_, gesture) => {
-        if (Math.abs(gesture.dx) > screenWidth * 0.25 || Math.abs(gesture.vx) > 0.5) {
+      onPanResponderRelease: () => {
+        // Past 45° (progress 0.5) → complete the turn, otherwise animate back
+        if (pageTurnProgress.current >= 0.5) {
           // Complete the page turn → reveal settings page
           Animated.timing(pageTurn, {
             toValue: 1,
@@ -697,11 +731,13 @@ function PlantBookScreen() {
       },
       onPanResponderMove: (_, gesture) => {
         // Respond to horizontal swipes in either direction — pageTurn goes 1→0
-        const progress = Math.max(0, 1 - Math.abs(gesture.dx) / (screenWidth * 0.6));
-        pageTurn.setValue(progress);
+        const turned = Math.min(1, Math.abs(gesture.dx) / (screenWidth * 0.6));
+        pageTurnProgress.current = turned;
+        pageTurn.setValue(Math.max(0, 1 - turned));
       },
-      onPanResponderRelease: (_, gesture) => {
-        if (Math.abs(gesture.dx) > screenWidth * 0.25 || Math.abs(gesture.vx) > 0.5) {
+      onPanResponderRelease: () => {
+        // Past 45° (turned 0.5) → complete the turn, otherwise animate back
+        if (pageTurnProgress.current >= 0.5) {
           // Complete the reverse turn → back to main
           Animated.timing(pageTurn, {
             toValue: 0,
@@ -803,11 +839,20 @@ function PlantBookScreen() {
               inputRange: [0, 0.15, 1],
               outputRange: turnDirection === 'reverse' ? [0, 1, 1] : [1, 1, 1],
             }),
+            overflow: 'hidden',
+            backfaceVisibility: 'hidden',
           },
         ]}
         pointerEvents={showingSettings ? 'auto' : 'none'}
         {...settingsBackPanResponder.panHandlers}
       >
+        {/* Paper texture background */}
+        <Image
+          source={isDark ? require('../../assets/bg_paper_dark.png') : require('../../assets/bg_paper_light.png')}
+          style={StyleSheet.absoluteFill}
+          resizeMode="stretch"
+          pointerEvents="none"
+        />
         <View style={styles.settingsPageHeader}>
           <Text style={styles.settingsPageTitle}>Paramètres</Text>
         </View>
@@ -971,28 +1016,36 @@ function PlantBookScreen() {
                 inputRange: [0, 0.85, 1],
                 outputRange: turnDirection === 'forward' ? [1, 1, 0] : [1, 1, 1],
               }),
+              overflow: 'hidden',
+              backfaceVisibility: 'hidden',
             },
           ]}
           pointerEvents={showingSettings ? 'none' : 'auto'}
           {...pageTurnPanResponder.panHandlers}
         >
+        {/* Paper texture background */}
+        <Image
+          source={isDark ? require('../../assets/bg_paper_dark.png') : require('../../assets/bg_paper_light.png')}
+          style={StyleSheet.absoluteFill}
+          resizeMode="stretch"
+          pointerEvents="none"
+        />
         <View style={styles.content}>
           <View style={styles.illustrationFrame}>
-            {/* Visual content — bottom layer */}
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <View style={styles.illustrationContent}>
-                <Image accessibilityLabel="Illustration botanique" resizeMode="stretch"
-                  source={require('../../assets/plant-illustration.png')} style={styles.illustration} />
-                <Text style={styles.appTitle}>PlantBook</Text>
+            {/* Centered frame container — computed size preserving aspect ratio */}
+            <View style={{ width: frameWidth, height: frameHeight }}>
+              {/* Art Nouveau unified frame — fills container */}
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                <FrameSvg width="100%" height="100%" />
+              </View>
+              {/* Visual content — illustration + title inside the frame */}
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                <View style={styles.illustrationContent}>
+                  <PlantSvg accessibilityLabel="Illustration botanique" width={140} height={210} />
+                  <Text style={styles.appTitle}>PlantBook</Text>
+                </View>
               </View>
             </View>
-            {/* Frame overlay — visual only */}
-            <Image
-              source={require('../../assets/frame_overlay.png')}
-              style={styles.frameOverlay}
-              pointerEvents="none"
-              resizeMode="stretch"
-            />
             {/* Touch capture — above visuals, below menu button */}
             <Pressable style={StyleSheet.absoluteFill} onPress={handleIllustrationTap} />
             {/* Flowers — top visual layer */}
@@ -1283,16 +1336,16 @@ const lightColors = {
   background: '#f5f4ed', surface: '#fffefa', panel: '#f8f7f0', border: '#e3e5da',
   cardBorder: '#e9e9df', controlBorder: '#b8c5b7', accent: '#315d3d', onAccent: '#fffefa',
   title: '#1e3525', text: '#24352a', cardText: '#253b2b', muted: '#697469',
-  placeholder: '#788276', danger: '#a32020', illustration: undefined,
+  placeholder: '#788276', danger: '#a32020',
 };
 const darkColors = {
   background: '#121b15', surface: '#202e24', panel: '#19261c', border: '#394b3c',
   cardBorder: '#394b3c', controlBorder: '#6f8c72', accent: '#a7d6a9', onAccent: '#142418',
   title: '#e3f0e2', text: '#e0eadf', cardText: '#e0eadf', muted: '#b7c8b7',
-  placeholder: '#adbfad', danger: '#ffb4a9', illustration: '#dceadc',
+  placeholder: '#adbfad', danger: '#ffb4a9',
 };
 
-const createStyles = (colors: Omit<typeof lightColors, 'illustration'> & { illustration?: string }) => StyleSheet.create({
+const createStyles = (colors: typeof lightColors) => StyleSheet.create({
   safeArea: { backgroundColor: colors.background, flex: 1 },
   flex: { flex: 1 },
   content: { flex: 1, paddingBottom: 20, paddingHorizontal: 8, paddingTop: 8 },
@@ -1301,9 +1354,7 @@ const createStyles = (colors: Omit<typeof lightColors, 'illustration'> & { illus
   buttonText: { color: colors.onAccent, fontSize: 13, fontWeight: '700' },
   disabled: { opacity: 0.6 },
   illustrationFrame: { alignItems: 'center', flex: 1, justifyContent: 'center', marginBottom: 20 },
-  frameOverlay: { height: '100%', left: 0, position: 'absolute', top: 0, width: '100%' },
-  illustrationContent: { alignItems: 'center', flex: 1, justifyContent: 'center', paddingHorizontal: 60, paddingBottom: 30, paddingTop: 170, width: '100%' },
-  illustration: { flexShrink: 1, height: 180, maxWidth: '60%', tintColor: colors.illustration, width: 165 },
+  illustrationContent: { alignItems: 'center', flex: 1, justifyContent: 'center', paddingHorizontal: 30, paddingBottom: 40, paddingTop: 80, width: '100%' },
   menuButton: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: 12, gap: 5, justifyContent: 'center', height: 48, right: 14, position: 'absolute', top: 14, width: 48 },
   menuLine: { backgroundColor: colors.onAccent, borderRadius: 1, height: 2, width: 22 },
   drawerBackdrop: { backgroundColor: 'rgba(20, 34, 24, 0.48)', flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },

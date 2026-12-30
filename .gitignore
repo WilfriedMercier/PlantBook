@@ -49,5 +49,5 @@ yarn-error.log*
 outline_example.jpeg
 {}
 
-# Image assets (kept local, not committed)
-assets/*.png
+# Scratch directory (screenshots, debug output)
+tmp/

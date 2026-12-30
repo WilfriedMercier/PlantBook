@@ -82,7 +82,7 @@ dataset construction, and hyperparameter optimization details.
 │   ├── scripts/       # Training, evaluation, CV, ExecuTorch export, benchmark
 │   └── README.md      # Step-by-step pipeline documentation
 ├── models/            # Gitignored — model weights, indexes, Python environments
-├── assets/            # Gitignored — app images (required for build, not in repo)
+├── assets/            # App images and vector artwork (CC BY 4.0, see assets/LICENSE)
 ├── android/           # Android app (single ABI: arm64-v8a)
 ├── ios/               # iOS project (not actively maintained)
 └── __tests__/         # Jest + Python tests
@@ -98,10 +98,6 @@ dataset construction, and hyperparameter optimization details.
 - Python 3.10+ (for catalogue building and index precomputation)
 
 ### Steps
-
-> **Note:** The `assets/` directory (app images) is gitignored. You need to
-> provide `assets/plant-illustration.png` and `assets/frame_overlay.png`
-> before building — the app won't compile without them.
 
 ```sh
 npm install
@@ -160,6 +156,7 @@ PLANTBOOK_REAL_MODEL_TESTS=1 PLANTBOOK_PYTHON=models/precompute-env/bin/python \
 
 ## License
 
-See [LICENSE](LICENSE). The app title uses Glass Antiqua by Denis Masharov,
-distributed under the SIL Open Font License; the font and license are bundled
-in the Android assets. Wikipedia content is CC BY-SA 4.0.
+Code: see [LICENSE](LICENSE) (GPLv3). The artwork and textures in
+[assets/](assets/LICENSE) are CC BY 4.0. The app title uses Glass Antiqua by
+Denis Masharov, distributed under the SIL Open Font License; the font and
+license are bundled in the Android assets. Wikipedia content is CC BY-SA 4.0.

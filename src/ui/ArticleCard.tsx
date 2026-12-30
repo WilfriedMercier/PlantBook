@@ -49,6 +49,9 @@ function ArticleCard({
 }: Props) {
   const { fontScale, width: screenWidth, height: screenHeight } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
+  const paperTexture = colors.background === '#121b15'
+    ? require('../../assets/bg_paper_dark.png')
+    : require('../../assets/bg_paper_light.png');
 
   const blocks = useMemo(() => [
     ...splitArticleSections(article.text).flatMap(section => [
@@ -84,7 +87,7 @@ function ArticleCard({
           (block.kind === 'table' && block.label &&
             (measured.blocks[i]?.labelHeight === undefined || !measured.blocks[i]?.labelLines)))) return null;
     const pageHeight = size.height - 32 - 20 * fontScale;
-    const available = pageHeight - measured.header - 8;
+    const contentHeight = pageHeight - measured.header - 8;
     if (blocks.some((_, i) => !measured.blocks[i].lines?.length || !measured.blocks[i].height)) {
       return { imageHeight: 0, pages: null };
     }
@@ -101,11 +104,11 @@ function ArticleCard({
       };
     });
     const reserve = measuredBlocks[0]?.lineHeight || 0;
-    const imageHeight = article.photo ? Math.max(0, Math.min(available * 0.6, available - reserve - 8)) : 0;
-    const firstHeight = available - (article.photo ? imageHeight + 8 : 0);
+    const imageHeight = article.photo ? Math.max(0, Math.min(contentHeight * 0.6, contentHeight - reserve - 8)) : 0;
+    const firstHeight = contentHeight - (article.photo ? imageHeight + 8 : 0);
     return {
       imageHeight,
-      pages: paginateArticle(measuredBlocks, firstHeight, pageHeight, measured.credits),
+      pages: paginateArticle(measuredBlocks, firstHeight, contentHeight, measured.credits),
     };
   }, [article.photo, blocks, fontScale, measured, size.height]);
 
@@ -217,7 +220,10 @@ function ArticleCard({
     onPanResponderRelease: (_, gesture) => {
       const dir = dragDirectionRef.current;
       if (!dir) return;
-      const shouldComplete = Math.abs(gesture.dx) > size.width * 0.25 || Math.abs(gesture.vx) > 0.5;
+      // Past 45° (turned 0.5 of 90°) → complete the turn, otherwise animate back.
+      // Same formula as onPanResponderMove: turn = 1 - |dx| / (width * 0.7)
+      const turned = Math.min(1, Math.abs(gesture.dx) / (size.width * 0.7));
+      const shouldComplete = turned >= 0.5;
       if (shouldComplete) {
         commitTurn(dir);
       } else {
@@ -285,17 +291,12 @@ function ArticleCard({
 
   const renderPageContent = (page: ArticlePage, isFirst: boolean, measuring = false) => (
     <View>
-      {isFirst && (
-        <>
-          {renderHeader(measuring)}
-          {article.photo && layout && layout.imageHeight > 0 && !measuring && (
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo de ${plant.title}`}
-              accessibilityHint="Appuyer pour agrandir, ou appuyer longuement pour voir les crédits."
-              onLongPress={onPhotoCredits} onPress={onPhoto} style={styles.photo}>
-              <Image source={{ uri: article.photo.uri }} style={[styles.image, { height: layout.imageHeight }]} resizeMode="cover" />
-            </Pressable>
-          )}
-        </>
+      {isFirst && article.photo && layout && layout.imageHeight > 0 && !measuring && (
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo de ${plant.title}`}
+          accessibilityHint="Appuyer pour agrandir, ou appuyer longuement pour voir les crédits."
+          onLongPress={onPhotoCredits} onPress={onPhoto} style={styles.photo}>
+          <Image source={{ uri: article.photo.uri }} style={[styles.image, { height: layout.imageHeight }]} resizeMode="cover" />
+        </Pressable>
       )}
       {page.chunks.map((chunk, chunkIndex) => chunk.kind === 'table' ? (
         <View key={chunkIndex} style={[styles.tableRow, { marginTop: chunk.gap }]}>
@@ -382,42 +383,70 @@ function ArticleCard({
         </View>
       )}
 
-      {/* Adjacent page — underneath, revealed as current page rotates during drag */}
-      {pages && dragDirection && underPageIndexRef.current !== null && (() => {
-        const targetIndex = underPageIndexRef.current;
-        if (targetIndex < 0 || targetIndex >= pageCount) return null;
-        return (
-          <View style={[styles.page, styles.underPage]} pointerEvents="none">
-            <View style={styles.pageContent}>
-              {renderPageContent(pages[targetIndex], targetIndex === 0)}
-            </View>
-          </View>
-        );
-      })()}
+      {/* Fixed header — never rotates */}
+      {pages && (
+        <View style={styles.fixedHeader}>
+          <Image
+            source={paperTexture}
+            style={StyleSheet.absoluteFill}
+            resizeMode="stretch"
+            pointerEvents="none"
+          />
+          {renderHeader()}
+        </View>
+      )}
 
-      {/* Current page — rotates during drag, follows finger */}
-      <Animated.View
-        style={[styles.page, {
-          zIndex: 1,
-          backfaceVisibility: 'hidden',
-          transform: [
-            { perspective: 1200 },
-            { rotateY },
-          ],
-          transformOrigin: activePivot === 'left' ? 'left center' : 'right center',
-        }]}
-        {...(turnProgress ? {} : pan.panHandlers)}
-      >
-        {pages ? (
-          <View style={styles.pageContent}>
-            {renderPageContent(pages[currentIndex], currentIndex === 0)}
-          </View>
-        ) : layout ? (
-          <Text style={styles.error}>La taille de l’écran ou du texte ne permet pas d’afficher cette page.</Text>
-        ) : (
-          <ActivityIndicator color={colors.accent} style={styles.loading} />
-        )}
-      </Animated.View>
+      {/* Content area — below fixed header, pages rotate here */}
+      <View style={styles.contentArea}>
+        {/* Adjacent page — underneath, revealed as current page rotates during drag */}
+        {pages && dragDirection && underPageIndexRef.current !== null && (() => {
+          const targetIndex = underPageIndexRef.current;
+          if (targetIndex < 0 || targetIndex >= pageCount) return null;
+          return (
+            <View style={[styles.page, styles.underPage]} pointerEvents="none">
+              <Image
+                source={paperTexture}
+                style={StyleSheet.absoluteFill}
+                resizeMode="stretch"
+                pointerEvents="none"
+              />
+              <View style={styles.pageContent}>
+                {renderPageContent(pages[targetIndex], targetIndex === 0)}
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* Current page — rotates during drag, follows finger */}
+        <Animated.View
+          style={[styles.page, {
+            zIndex: 1,
+            backfaceVisibility: 'hidden',
+            transform: [
+              { perspective: 1200 },
+              { rotateY },
+            ],
+            transformOrigin: activePivot === 'left' ? 'left center' : 'right center',
+          }]}
+          {...(turnProgress ? {} : pan.panHandlers)}
+        >
+          <Image
+            source={paperTexture}
+            style={StyleSheet.absoluteFill}
+            resizeMode="stretch"
+            pointerEvents="none"
+          />
+          {pages ? (
+            <View style={styles.pageContent}>
+              {renderPageContent(pages[currentIndex], currentIndex === 0)}
+            </View>
+          ) : layout ? (
+            <Text style={styles.error}>La taille de l’écran ou du texte ne permet pas d’afficher cette page.</Text>
+          ) : (
+            <ActivityIndicator color={colors.accent} style={styles.loading} />
+          )}
+        </Animated.View>
+      </View>
 
       {/* Page indicator — fixed at bottom, outside the rotating page */}
       {pageCount > 1 && (
@@ -432,9 +461,11 @@ function ArticleCard({
 const createStyles = (colors: Colors, fontScale: number) => StyleSheet.create({
   screen: { backgroundColor: colors.background, flex: 1 },
   measurement: { left: -99999, position: 'absolute', top: 0 },
-  page: { backgroundColor: colors.background, flex: 1 },
+  fixedHeader: { paddingHorizontal: 20, paddingTop: 8, position: 'relative' },
+  contentArea: { backgroundColor: colors.background, flex: 1, overflow: 'hidden' },
+  page: { backgroundColor: colors.background, flex: 1, overflow: 'hidden' },
   underPage: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0, backgroundColor: colors.background, zIndex: 0 },
-  pageContent: { flex: 1, paddingBottom: 40, paddingHorizontal: 20, paddingTop: 8 },
+  pageContent: { flex: 1, paddingBottom: 60, paddingHorizontal: 20 },
   pageIndicatorBar: {
     alignItems: 'center',
     bottom: 8,
