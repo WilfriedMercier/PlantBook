@@ -42,6 +42,7 @@ type Measurement = {
 };
 
 const FONT_TITLE = Platform.OS === 'android' ? 'GlassAntiqua-Regular' : 'serif';
+const PAGE_CONTENT_PADDING_TOP = 12;
 
 function ArticleCard({
   plant, article, colors, favorite, error, onBack, onFavorite, onOpenExternal,
@@ -87,7 +88,7 @@ function ArticleCard({
           (block.kind === 'table' && block.label &&
             (measured.blocks[i]?.labelHeight === undefined || !measured.blocks[i]?.labelLines)))) return null;
     const pageHeight = size.height - 32 - 20 * fontScale;
-    const contentHeight = pageHeight - measured.header - 8;
+    const contentHeight = pageHeight - measured.header - 8 - PAGE_CONTENT_PADDING_TOP;
     if (blocks.some((_, i) => !measured.blocks[i].lines?.length || !measured.blocks[i].height)) {
       return { imageHeight: 0, pages: null };
     }
@@ -465,7 +466,7 @@ const createStyles = (colors: Colors, fontScale: number) => StyleSheet.create({
   contentArea: { backgroundColor: colors.background, flex: 1, overflow: 'hidden' },
   page: { backgroundColor: colors.background, flex: 1, overflow: 'hidden' },
   underPage: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0, backgroundColor: colors.background, zIndex: 0 },
-  pageContent: { flex: 1, paddingBottom: 60, paddingHorizontal: 20 },
+  pageContent: { flex: 1, paddingBottom: 60, paddingHorizontal: 20, paddingTop: PAGE_CONTENT_PADDING_TOP },
   pageIndicatorBar: {
     alignItems: 'center',
     bottom: 8,
