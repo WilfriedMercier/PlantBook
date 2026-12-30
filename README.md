@@ -5,7 +5,7 @@ reference with natural-language search. Browse Wikipedia plant articles
 offline, search by description or name using an on-device embedding model, and
 mark favorites — all without an internet connection once content is downloaded.
 
-Target device: Fairphone 5 (Snapdragon QCM6490, ARM64, Android 15).
+Target platform: Android (ARM64).
 
 ## Navigation
 
@@ -52,7 +52,7 @@ The model is a **fine-tuned** version of
 (Apache-2.0), exported to ExecuTorch with XNNPACK delegation and 8da4w
 quantization (~73 MB). It runs on the CPU.
 
-**On-device accuracy** (Fairphone 5, 14,863 queries across 6,345 articles):
+**On-device accuracy** (ARM64 Android device, 14,863 queries across 6,345 articles):
 
 | Category | Top-1 | Top-5 | Top-10 |
 |---|---|---|---|
@@ -64,7 +64,7 @@ quantization (~73 MB). It runs on the CPU.
 The displayed similarity is the best chunk's cosine similarity, clamped to
 0–100%; it is not a calibrated probability. Inputs longer than the model's
 126-token limit are truncated. GPU inference is not enabled: the tested
-Fairphone 5 Vulkan driver lacks the 8-bit storage-buffer support required by
+device's Vulkan driver lacks the 8-bit storage-buffer support required by
 the available Vulkan model.
 
 See [`fine-tuning/README.md`](fine-tuning/README.md) for the training pipeline,
